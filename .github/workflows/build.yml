@@ -1,0 +1,46 @@
+name: build
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            lib: libopus.so
+          - os: macos-latest
+            lib: libopus.dylib
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install deps
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            sudo apt-get update -y
+            sudo apt-get install -y git scons build-essential pkg-config libogg-dev libopus-dev libopusfile-dev libopusenc-dev
+          else
+            brew install scons pkg-config opus opusfile libopusenc libogg
+          fi
+      - name: Clone NVGT
+        run: git clone --depth 1 https://github.com/samtupy/nvgt nvgt
+      - name: Stage plugin
+        shell: bash
+        run: |
+          mkdir -p nvgt/plugin/opus
+          cp opus.cpp _SConscript nvgt/plugin/opus/
+      - name: Build
+        working-directory: nvgt
+        shell: bash
+        run: |
+          for h in build/build_linux.sh build/build_macos.sh build/build_mac.sh; do
+            if [ -f "$h" ]; then chmod +x "$h" || true; ./"$h" || true; fi
+          done
+          scons release/lib/${{ matrix.lib }} no_stubs=1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.lib }}
+          path: nvgt/release/lib/${{ matrix.lib }}
+          if-no-files-found: warn
