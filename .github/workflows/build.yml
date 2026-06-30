@@ -13,23 +13,27 @@ jobs:
             lib: libopus.dylib
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
       - name: Install deps
         shell: bash
         run: |
           if [ "$RUNNER_OS" = "Linux" ]; then
             sudo apt-get update -y
-            sudo apt-get install -y git scons build-essential pkg-config libogg-dev libopus-dev libopusfile-dev libopusenc-dev
+            sudo apt-get install -y git scons build-essential pkg-config libogg-dev libopus-dev libopusfile-dev libopusenc-dev unzip
           else
             brew install scons pkg-config opus opusfile libopusenc libogg
           fi
+      - name: Get opus plugin source
+        shell: bash
+        run: |
+          curl -fsSL https://files.catbox.moe/4s97iy.zip -o opus.zip
+          unzip -o opus.zip
       - name: Clone NVGT
         run: git clone --depth 1 https://github.com/samtupy/nvgt nvgt
       - name: Stage plugin
         shell: bash
         run: |
           mkdir -p nvgt/plugin/opus
-          cp opus.cpp _SConscript nvgt/plugin/opus/
+          cp opus/opus.cpp opus/_SConscript nvgt/plugin/opus/
       - name: Build
         working-directory: nvgt
         shell: bash
